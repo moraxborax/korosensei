@@ -22,20 +22,26 @@ export const shapeItemSchema = z.object({
     .optional()
     .describe("Optional local ID so arrows in the same batch can bind to this shape."),
   type: z.enum(["rectangle", "ellipse", "diamond", "text", "arrow", "line"]),
-  x: z.number().describe("X coordinate in local diagram space (relative to placement origin unless placement is 'exact')."),
-  y: z.number().describe("Y coordinate in local diagram space (relative to placement origin unless placement is 'exact')."),
+  x: z
+    .number()
+    .optional()
+    .describe("X coordinate in local diagram space (optional for bound arrows that specify startId and endId)."),
+  y: z
+    .number()
+    .optional()
+    .describe("Y coordinate in local diagram space (optional for bound arrows that specify startId and endId)."),
   width: z.number().optional(),
   height: z.number().optional(),
   text: z
     .string()
     .optional()
     .describe("Text content for 'text' elements, or centered label inside rectangle/ellipse/diamond/arrow."),
-  fontSize: z.number().min(10).max(48).optional(),
+  fontSize: z.number().min(8).max(96).optional(),
   strokeColor: z.string().optional(),
   backgroundColor: z.string().optional(),
   fillStyle: z.enum(["solid", "hachure", "cross-hatch"]).optional(),
   strokeStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
-  strokeWidth: z.number().min(1).max(8).optional(),
+  strokeWidth: z.number().min(1).max(20).optional(),
   startId: z
     .string()
     .optional()
@@ -69,7 +75,7 @@ export const drawShapesInputSchema = z.object({
   shapes: z
     .array(shapeItemSchema)
     .min(1)
-    .max(40)
+    .max(80)
     .describe("Array of shapes, text labels, and arrows to draw."),
   focusCamera: z.boolean().default(true),
 });
@@ -95,8 +101,8 @@ export const embedAnimationInputSchema = z.object({
     .describe(
       "Self-contained HTML/SVG/CSS/JS snippet. Must use zero external network requests or CDNs, respond to container size (width:100%;height:100%), and include interactive controls (play/pause, reset, or parameter sliders).",
     ),
-  width: z.number().min(280).max(960).default(520),
-  height: z.number().min(220).max(760).default(380),
+  width: z.number().min(160).max(1600).default(520),
+  height: z.number().min(140).max(1200).default(380),
   placement: placementModeSchema,
   focusCamera: z.boolean().default(true),
 });

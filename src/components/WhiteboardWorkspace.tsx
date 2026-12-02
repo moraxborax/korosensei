@@ -41,12 +41,14 @@ import {
   setActiveBoardId,
   type KorosenseiSettings,
 } from "@/lib/storage/boards";
-import type {
-  AnimationEntry,
-  BoardSummary,
-  BoardVisionSnapshot,
-  LessonBoard,
-  LessonPlan,
+import {
+  DEFAULT_MODEL_BY_PROVIDER,
+  type AiProviderId,
+  type AnimationEntry,
+  type BoardSummary,
+  type BoardVisionSnapshot,
+  type LessonBoard,
+  type LessonPlan,
 } from "@/lib/types/korosensei";
 
 const ExcalidrawCanvas = dynamic(
@@ -312,6 +314,11 @@ export function WhiteboardWorkspace() {
     setSettings(next);
   };
 
+  const handleProviderChange = async (provider: AiProviderId) => {
+    const nextModelId = DEFAULT_MODEL_BY_PROVIDER[provider];
+    await handleUpdateSettings({ provider, modelId: nextModelId });
+  };
+
   const initialData: ExcalidrawInitialDataState | null = useMemo(() => {
     if (!board) return null;
     return {
@@ -442,9 +449,11 @@ export function WhiteboardWorkspace() {
               boardId={board.id}
               initialMessages={board.messages}
               lessonPlan={board.lessonPlan}
+              provider={settings.provider}
               modelId={settings.modelId}
               autoVision={settings.autoVision}
               hasUnsyncedBoardEdits={hasUnsyncedEdits}
+              onProviderChange={(provider) => void handleProviderChange(provider)}
               onModelChange={(modelId) => void handleUpdateSettings({ modelId })}
               onToggleAutoVision={() =>
                 void handleUpdateSettings({ autoVision: !settings.autoVision })

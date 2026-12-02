@@ -1,4 +1,3 @@
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import {
   convertToModelMessages,
   stepCountIs,
@@ -6,6 +5,10 @@ import {
   tool,
   type UIMessage,
 } from "ai";
+import {
+  getProviderAvailability,
+  resolveAgentProvider,
+} from "@/lib/agent/provider";
 import { KOROSENSEI_SYSTEM_PROMPT } from "@/lib/agent/system-prompt";
 import {
   annotateElementsInputSchema,
@@ -22,35 +25,35 @@ import { searchYouTubeVideos } from "@/lib/youtube/search";
 
 export const maxDuration = 60;
 
-export async function POST(req: Request) {
-  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
-  if (!apiKey) {
-    return Response.json(
-      {
-        error:
-          "OPENROUTER_API_KEY is not configured. Add it to .env.local and restart the dev server.",
-      },
-      { status: 500 },
-    );
-  }
+export async function GET() {
+  return Response.json(getProviderAvailability());
+}
 
+export async function POST(req: Request) {
   const body = (await req.json()) as {
     messages?: UIMessage[];
+    provider?: string;
     modelId?: string;
     boardSummary?: string;
     boardImageDataUrl?: string;
   };
 
-  const messages = body.messages ?? [];
-  const requestedModel =
-    body.modelId?.trim() ||
-    process.env.OPENROUTER_MODEL?.trim() ||
-    "google/gemini-4-hydrogen";
-
-  const openrouter = createOpenRouter({
-    apiKey,
-    appName: "Korosensei AI Whiteboard Tutor",
+  const resolved = resolveAgentProvider({
+    provider: body.provider,
+    modelId: body.modelId,
   });
+
+  if (!resolved.ok) {
+    return Response.json({ error: resolved.error }, { status: resolved.status });
+  }
+
+  const {
+    model,
+    supportsOpenRouterCacheControl,
+    supportsOpenRouterImageDetail,
+  } = resolved.value;
+
+  const messages = body.messages ?? [];
 
   const tools = {
     inspect_board: tool({
@@ -117,11 +120,15 @@ export async function POST(req: Request) {
       type: "file" as const,
       data: body.boardImageDataUrl,
       mediaType: "image/png",
-      providerOptions: {
-        openrouter: {
-          imageDetail: "high",
-        },
-      },
+      ...(supportsOpenRouterImageDetail
+        ? {
+            providerOptions: {
+              openrouter: {
+                imageDetail: "high",
+              },
+            },
+          }
+        : {}),
     };
 
     const lastMessage = modelMessages[modelMessages.length - 1];
@@ -149,16 +156,18 @@ export async function POST(req: Request) {
   }
 
   const result = streamText({
-    model: openrouter.chat(requestedModel),
-    instructions: {
-      role: "system",
-      content: systemContent,
-      providerOptions: {
-        openrouter: {
-          cacheControl: { type: "ephemeral" },
-        },
-      },
-    },
+    model,
+    instructions: supportsOpenRouterCacheControl
+      ? {
+          role: "system",
+          content: systemContent,
+          providerOptions: {
+            openrouter: {
+              cacheControl: { type: "ephemeral" },
+            },
+          },
+        }
+      : systemContent,
     messages: modelMessages,
     tools,
     stopWhen: stepCountIs(10),

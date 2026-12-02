@@ -6,6 +6,7 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/react@4.0.192'
   - ai@7.0.187
   - lucide-react@1.85.0
+  - '@ai-sdk/openai-compatible@3.0.98'
 permissions:
   ai:
     skills: true

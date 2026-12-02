@@ -29,7 +29,11 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  DEFAULT_MODEL_BY_PROVIDER,
+  GLM_MODEL_PRESETS,
   OPENROUTER_MODEL_PRESETS,
+  PROVIDER_LABELS,
+  type AiProviderId,
   type LessonPlan,
 } from "@/lib/types/korosensei";
 
@@ -42,9 +46,11 @@ interface TutorSidebarProps {
   boardId: string;
   initialMessages: UIMessage[];
   lessonPlan: LessonPlan | null;
+  provider: AiProviderId;
   modelId: string;
   autoVision: boolean;
   hasUnsyncedBoardEdits: boolean;
+  onProviderChange: (provider: AiProviderId) => void;
   onModelChange: (modelId: string) => void;
   onToggleAutoVision: () => void;
   onMessagesChange: (messages: UIMessage[]) => void;
@@ -112,9 +118,11 @@ export function TutorSidebar({
   boardId,
   initialMessages,
   lessonPlan,
+  provider,
   modelId,
   autoVision,
   hasUnsyncedBoardEdits,
+  onProviderChange,
   onModelChange,
   onToggleAutoVision,
   onMessagesChange,
@@ -127,6 +135,28 @@ export function TutorSidebar({
   const [showSettings, setShowSettings] = useState(false);
   const [customModelDraft, setCustomModelDraft] = useState(modelId);
   const [roadmapExpanded, setRoadmapExpanded] = useState(true);
+  const [configuredProviders, setConfiguredProviders] = useState<
+    Record<AiProviderId, boolean> | null
+  >(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/agent")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: { configuredProviders?: Record<AiProviderId, boolean> } | null,
+        ) => {
+          if (active && data?.configuredProviders) {
+            setConfiguredProviders(data.configuredProviders);
+          }
+        },
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
@@ -139,6 +169,7 @@ export function TutorSidebar({
           return {
             body: {
               messages,
+              provider,
               modelId,
               boardSummary: ctx.boardSummary,
               ...(ctx.boardImageDataUrl
@@ -148,7 +179,7 @@ export function TutorSidebar({
           };
         },
       }),
-    [modelId, onPrepareAgentContext],
+    [provider, modelId, onPrepareAgentContext],
   );
 
   const {
@@ -181,6 +212,7 @@ export function TutorSidebar({
           output: output as never,
         });
       } catch (err) {
+        console.error(`[Korosensei] Tool "${toolName}" failed:`, err, toolCall.input);
         addToolOutput({
           tool: toolName as never,
           toolCallId: toolCall.toolCallId,
@@ -244,7 +276,7 @@ export function TutorSidebar({
               Korosensei
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Visual AI Tutor · {modelId.split("/").pop()}
+              {PROVIDER_LABELS[provider]} · {modelId.split("/").pop()}
             </p>
           </div>
         </div>
@@ -297,51 +329,99 @@ export function TutorSidebar({
         </div>
       </div>
 
-      {/* Model Selector Drawer */}
+      {/* Provider & Model Selector Drawer */}
       {showSettings ? (
-        <div className="border-b border-slate-200 bg-slate-50/90 px-3.5 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/80">
-          <div className="mb-1.5 font-semibold text-slate-700 dark:text-slate-200">
-            OpenRouter Model
+        <div className="space-y-3 border-b border-slate-200 bg-slate-50/90 px-3.5 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/80">
+          <div>
+            <div className="mb-1.5 font-semibold text-slate-700 dark:text-slate-200">
+              AI Provider
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(["openrouter", "glm"] as const).map((pid) => {
+                const isSelected = provider === pid;
+                const isConfigured = configuredProviders?.[pid];
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => {
+                      onProviderChange(pid);
+                      setCustomModelDraft(DEFAULT_MODEL_BY_PROVIDER[pid]);
+                    }}
+                    className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                      isSelected
+                        ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    <span>{PROVIDER_LABELS[pid]}</span>
+                    {configuredProviders ? (
+                      <span
+                        title={
+                          isConfigured
+                            ? "API key configured"
+                            : "API key missing in .env"
+                        }
+                        className={`h-2 w-2 rounded-full ${
+                          isConfigured ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
+                        }`}
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {OPENROUTER_MODEL_PRESETS.map((preset) => (
+
+          <div>
+            <div className="mb-1.5 font-semibold text-slate-700 dark:text-slate-200">
+              {PROVIDER_LABELS[provider]} Model
+            </div>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {(provider === "glm"
+                ? GLM_MODEL_PRESETS
+                : OPENROUTER_MODEL_PRESETS
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    onModelChange(preset.id);
+                    setCustomModelDraft(preset.id);
+                  }}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                    modelId === preset.id
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={customModelDraft}
+                onChange={(e) => setCustomModelDraft(e.target.value)}
+                placeholder={
+                  provider === "glm" ? "glm-5.3-flashx" : "provider/model-slug"
+                }
+                className="h-7 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
               <button
-                key={preset.id}
                 type="button"
                 onClick={() => {
-                  onModelChange(preset.id);
-                  setCustomModelDraft(preset.id);
+                  if (customModelDraft.trim()) {
+                    onModelChange(customModelDraft.trim());
+                  }
+                  setShowSettings(false);
                 }}
-                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
-                  modelId === preset.id
-                    ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                }`}
+                className="h-7 rounded-md bg-indigo-600 px-2.5 text-xs font-medium text-white hover:bg-indigo-700"
               >
-                {preset.label}
+                Apply
               </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={customModelDraft}
-              onChange={(e) => setCustomModelDraft(e.target.value)}
-              placeholder="provider/model-slug"
-              className="h-7 flex-1 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (customModelDraft.trim()) {
-                  onModelChange(customModelDraft.trim());
-                }
-                setShowSettings(false);
-              }}
-              className="h-7 rounded-md bg-indigo-600 px-2.5 text-xs font-medium text-white hover:bg-indigo-700"
-            >
-              Apply
-            </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -473,9 +553,14 @@ export function TutorSidebar({
                       const toolName = getToolName(part);
                       const isDone = part.state === "output-available";
                       const isErr = part.state === "output-error";
+                      const errText =
+                        isErr && "errorText" in part && typeof part.errorText === "string"
+                          ? part.errorText
+                          : undefined;
                       return (
                         <div
                           key={part.toolCallId}
+                          title={errText}
                           className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium ${
                             isErr
                               ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
@@ -493,7 +578,7 @@ export function TutorSidebar({
                             {isDone
                               ? toolName.replaceAll("_", " ")
                               : isErr
-                                ? `${toolName} failed`
+                                ? `${toolName} failed${errText ? `: ${errText}` : ""}`
                                 : (TOOL_LABELS[toolName] ?? toolName)}
                           </span>
                         </div>

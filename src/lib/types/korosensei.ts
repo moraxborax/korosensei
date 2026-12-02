@@ -72,6 +72,18 @@ export interface BoardVisionSnapshot {
   };
 }
 
+export type AiProviderId = "openrouter" | "glm";
+
+export const DEFAULT_MODEL_BY_PROVIDER: Record<AiProviderId, string> = {
+  openrouter: "google/gemini-4-hydrogen",
+  glm: "glm-5.3-flashx",
+};
+
+export const PROVIDER_LABELS: Record<AiProviderId, string> = {
+  openrouter: "OpenRouter",
+  glm: "GLM (Z.ai)",
+};
+
 export const OPENROUTER_MODEL_PRESETS = [
   {
     id: "google/gemini-4-hydrogen",
@@ -88,5 +100,28 @@ export const OPENROUTER_MODEL_PRESETS = [
   {
     id: "openai/gpt-4o",
     label: "GPT-4o",
+  },
+] as const;
+
+export const GLM_MODEL_PRESETS = [
+  {
+    id: "glm-5.3-flashx",
+    label: "GLM-5.3 FlashX (Vision, Default)",
+  },
+  {
+    id: "glm-5.3-flash",
+    label: "GLM-5.3 Flash (Vision)",
+  },
+  {
+    id: "glm-4.6v",
+    label: "GLM-4.6V (Vision)",
+  },
+  {
+    id: "glm-5.3",
+    label: "GLM-5.3 (Text / Reasoning)",
+  },
+  {
+    id: "glm-4.7",
+    label: "GLM-4.7",
   },
 ] as const;

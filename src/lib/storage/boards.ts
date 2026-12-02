@@ -1,5 +1,10 @@
 import { get, set } from "idb-keyval";
-import type { BoardSummary, LessonBoard } from "@/lib/types/korosensei";
+import {
+  DEFAULT_MODEL_BY_PROVIDER,
+  type AiProviderId,
+  type BoardSummary,
+  type LessonBoard,
+} from "@/lib/types/korosensei";
 
 const BOARD_INDEX_KEY = "korosensei:board-index:v1";
 const BOARD_PREFIX = "korosensei:board:v1:";
@@ -7,13 +12,15 @@ const ACTIVE_BOARD_KEY = "korosensei:active-board:v1";
 const SETTINGS_KEY = "korosensei:settings:v1";
 
 export interface KorosenseiSettings {
+  provider: AiProviderId;
   modelId: string;
   autoVision: boolean;
   theme: "light" | "dark";
 }
 
 export const DEFAULT_SETTINGS: KorosenseiSettings = {
-  modelId: "google/gemini-4-hydrogen",
+  provider: "openrouter",
+  modelId: DEFAULT_MODEL_BY_PROVIDER.openrouter,
   autoVision: true,
   theme: "light",
 };
